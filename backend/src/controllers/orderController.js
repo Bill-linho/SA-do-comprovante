@@ -27,7 +27,7 @@ export async function createOrder(req, res) {
       items: items.map(i => ({ name: byId.get(i.productId).name, quantity: i.quantity, unitPrice: Number(byId.get(i.productId).price), subtotal: Number(byId.get(i.productId).price) * i.quantity, notes: i.notes || '' })),
       total
     };
-    const receipt = await Receipt.create({ orderId: order.id, code: snapshot.code, snapshot }, { transaction });
+    const receipt = await Receipt.create({ orderId: order.id, code: snapshot.code, snapshot, devicePending: true }, { transaction });
     await transaction.commit();
     res.status(201).json({ order, receipt });
   } catch (error) {

@@ -99,14 +99,30 @@ As rotas HTTP ficam em `backend/src/routes/`, separadas por responsabilidade:
 - `table.routes.js`: mesas (`/api/tables`).
 - `reservation.routes.js`: reservas (`/api/reservations`).
 - `order.routes.js`: pedidos e seus estados/pagamentos (`/api/orders`).
+- `device.routes.js`: fila de comprovantes para o ESP32 (`/api/device`).
 - `staff.routes.js`: funcionários (`/api/staff`).
 - `index.js`: reúne os módulos e mantém o prefixo `/api` configurado em `app.js`.
 
 Os controllers continuam em `backend/src/controllers/`: eles executam as regras de negócio. Os arquivos de rotas definem os caminhos HTTP, validações e permissões.
 
-### Comprovante JSON para ESP32
+### Comprovantes no ESP32
 
-Ao criar um pedido (`POST /api/orders`), a API retorna o pedido e o comprovante criado; o identificador está em `receipt.id`. Consulte depois esse comprovante com `GET /api/receipts/{id}`. A rota exige um JWT no cabeçalho `Authorization: Bearer ...`; o ESP32 deve usar o endereço do backend acessível na rede local (por exemplo, `http://192.168.1.20:3000`, e não `localhost`). Clientes só conseguem consultar comprovantes dos próprios pedidos; funcionários autenticados também podem consultar.
+O fluxo é: o frontend cria um pedido em `POST /api/orders`; o Express grava pedido e comprovante no PostgreSQL e deixa o comprovante pendente para o dispositivo; o ESP32 consulta a fila a cada cinco segundos, mostra os dados no Monitor Serial e confirma o recebimento. O ESP32 não precisa da conta nem do token JWT de um cliente.
+
+Configure uma chave exclusiva no arquivo `backend/.env`:
+
+```env
+ESP32_API_KEY=COLE_UMA_CHAVE_ALEATORIA_LONGA_AQUI
+```
+
+Uma chave aleatória pode ser gerada com `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Copie o mesmo valor para `ESP32_DEVICE_KEY` em `esp32/ComprovanteESP32.ino`. Não publique essa chave nem a compartilhe. O firmware guarda a chave do dispositivo, que pode ser extraída da placa; ela dá acesso somente às rotas da fila do ESP32.
+
+As rotas do dispositivo são:
+
+- `GET /api/device/receipts/next`: retorna o comprovante pendente mais antigo (`200`) ou responde `204` quando a fila está vazia.
+- `POST /api/device/receipts/:id/ack`: confirma que o ESP32 recebeu os dados e remove o comprovante da fila.
+
+As duas rotas exigem o cabeçalho `x-device-key` com a chave configurada no backend e no sketch. O `GET /api/receipts/:id` continua disponível para clientes e equipe com JWT.
 
 Resposta de sucesso (`application/json`):
 
@@ -127,9 +143,7 @@ Resposta de sucesso (`application/json`):
 }
 ```
 
-O ESP32 pode extrair `code`, `items` e `total` usando ArduinoJson. Respostas de erro também são JSON: `404` se o ID não existir e `401`/`403` se faltar autenticação ou o usuário não tiver acesso. Use o `receipt.id` retornado na criação do pedido; não tente adivinhar IDs. O comprovante é informativo e não fiscal.
-
-O exemplo C++ está em `esp32/ComprovanteESP32.ino`. Abra-o pela Arduino IDE com suporte a ESP32 e instale a biblioteca ArduinoJson 7. Preencha Wi-Fi, IP local do backend, ID do comprovante e JWT. O exemplo busca o JSON uma vez ao iniciar e mostra o comprovante no Monitor Serial a 115200 baud; para imprimir em impressora térmica, conecte a função `imprimirComprovante` à biblioteca e ao modelo da sua impressora. O computador e o ESP32 precisam alcançar o backend pela rede.
+O exemplo C++ está em `esp32/ComprovanteESP32.ino`. Na Arduino IDE, instale o suporte à placa ESP32 e a biblioteca ArduinoJson 7. Preencha Wi-Fi, IP local do backend e chave do dispositivo. O computador e o ESP32 precisam estar na mesma rede; use o IP do computador (por exemplo, `http://192.168.1.20:3000/api`), não `localhost`. O sketch mostra o comprovante no Monitor Serial a 115200 baud. Para uma impressora térmica, conecte a função `imprimirComprovante` à biblioteca correspondente e confirme o recebimento somente depois de a impressão concluir. O campo `device_pending` é atualizado automaticamente pelo `sequelize.sync({ alter: true })` em desenvolvimento; em produção, crie a alteração equivalente por migration antes de iniciar o dispositivo.
 
 ### Frontend: estilos organizados
 
