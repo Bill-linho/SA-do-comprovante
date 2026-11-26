@@ -43,6 +43,7 @@ Acesse http://localhost:5173.
 - Criação de pedidos por mesa.
 - Atualização de status dos pedidos (equipe).
 - Geração de comprovante automático do pedido em HTML para impressão/salvar em PDF pelo navegador.
+- Consulta do comprovante como JSON em `/api/receipts/:id`, para integração com dispositivos como ESP32.
 - Registro de pagamento presencial no caixa (admin/gerente/caixa).
 
 ## Painel administrativo
@@ -102,6 +103,33 @@ As rotas HTTP ficam em `backend/src/routes/`, separadas por responsabilidade:
 - `index.js`: reúne os módulos e mantém o prefixo `/api` configurado em `app.js`.
 
 Os controllers continuam em `backend/src/controllers/`: eles executam as regras de negócio. Os arquivos de rotas definem os caminhos HTTP, validações e permissões.
+
+### Comprovante JSON para ESP32
+
+Ao criar um pedido (`POST /api/orders`), a API retorna o pedido e o comprovante criado; o identificador está em `receipt.id`. Consulte depois esse comprovante com `GET /api/receipts/{id}`. A rota exige um JWT no cabeçalho `Authorization: Bearer ...`; o ESP32 deve usar o endereço do backend acessível na rede local (por exemplo, `http://192.168.1.20:3000`, e não `localhost`). Clientes só conseguem consultar comprovantes dos próprios pedidos; funcionários autenticados também podem consultar.
+
+Resposta de sucesso (`application/json`):
+
+```json
+{
+  "type": "receipt",
+  "version": 1,
+  "id": 42,
+  "code": "PED-000042",
+  "createdAt": "2026-11-26T14:30:00.000Z",
+  "restaurant": "Restaurante",
+  "table": 3,
+  "customer": "Nome do cliente",
+  "items": [
+    { "name": "Prato", "quantity": 2, "unitPrice": 25, "subtotal": 50, "notes": "" }
+  ],
+  "total": 50
+}
+```
+
+O ESP32 pode extrair `code`, `items` e `total` usando ArduinoJson. Respostas de erro também são JSON: `404` se o ID não existir e `401`/`403` se faltar autenticação ou o usuário não tiver acesso. Use o `receipt.id` retornado na criação do pedido; não tente adivinhar IDs. O comprovante é informativo e não fiscal.
+
+O exemplo C++ está em `esp32/ComprovanteESP32.ino`. Abra-o pela Arduino IDE com suporte a ESP32 e instale a biblioteca ArduinoJson 7. Preencha Wi-Fi, IP local do backend, ID do comprovante e JWT. O exemplo busca o JSON uma vez ao iniciar e mostra o comprovante no Monitor Serial a 115200 baud; para imprimir em impressora térmica, conecte a função `imprimirComprovante` à biblioteca e ao modelo da sua impressora. O computador e o ESP32 precisam alcançar o backend pela rede.
 
 ### Frontend: estilos organizados
 

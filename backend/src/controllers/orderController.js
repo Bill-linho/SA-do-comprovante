@@ -82,5 +82,19 @@ export async function getReceipt(req, res) {
   const receipt = await Receipt.findOne({ where: { id: req.params.id }, include: [{ model: Order, include: [{ model: User, as: 'customer', attributes: ['id','name'] }] }] });
   if (!receipt) return res.status(404).json({ message: 'Comprovante não encontrado.' });
   if (req.user.role === 'CLIENTE' && receipt.Order?.customerId !== req.user.id) return res.status(403).json({ message: 'Sem permissão.' });
-  res.json(receipt);
+
+  // Return a small, stable payload that embedded clients can parse without
+  // depending on Sequelize's model/association serialization.
+  res.json({
+    type: 'receipt',
+    version: 1,
+    id: receipt.id,
+    code: receipt.code,
+    createdAt: receipt.createdAt,
+    restaurant: receipt.snapshot.restaurant,
+    table: receipt.snapshot.table,
+    customer: receipt.snapshot.customer,
+    items: receipt.snapshot.items,
+    total: Number(receipt.snapshot.total)
+  });
 }
