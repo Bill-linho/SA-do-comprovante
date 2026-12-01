@@ -183,3 +183,5 @@ O arquivo `index.js` importa os models, configura os relacionamentos (`hasMany`,
 O frontend possui a página `/configuracoes`, acessível pelo menu principal. Nela é possível escolher tema claro, escuro ou automático (conforme a preferência do navegador/dispositivo), tamanho da fonte e alto contraste. As preferências ficam salvas no `localStorage` do navegador e são aplicadas novamente quando o usuário retorna.
 
 Os arquivos dessa funcionalidade são `frontend/src/contexts/AppearanceContext.jsx`, `frontend/src/pages/SettingsPage.jsx` e `frontend/src/styles/settings.css`.
+
+.\cloudflared-windows-386.exe tunnel --url http://localhost:5173
