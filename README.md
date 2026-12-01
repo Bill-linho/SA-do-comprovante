@@ -32,6 +32,38 @@ npm run dev
 ```
 Acesse http://localhost:5173.
 
+## 4. Acesso temporário pela internet com Cloudflare Tunnel (Windows)
+
+O Tunnel permite compartilhar temporariamente o frontend e a API pela mesma URL. O backend continua rodando localmente; o Vite encaminha as chamadas `/api` para ele.
+
+1. Inicie o PostgreSQL e o backend em um terminal:
+
+   ```powershell
+   cd backend
+   npm run dev
+   ```
+
+2. Inicie o frontend em outro terminal:
+
+   ```powershell
+   cd frontend
+   npm run dev
+   ```
+
+3. Em um terceiro terminal, na pasta principal do projeto, execute o `cloudflared` que você baixou. Se o arquivo se chama `cloudflared-windows-386.exe`, use:
+
+   ```powershell
+   .\cloudflared-windows-386.exe tunnel --url http://localhost:5173
+   ```
+
+   Se o nome do executável for diferente, substitua-o pelo nome exato do arquivo. O `386` é para Windows de 32 bits; em Windows de 64 bits, use o executável `amd64` baixado da [página oficial de downloads](https://developers.cloudflare.com/tunnel/downloads/).
+
+4. Copie e abra no navegador a URL `https://...trycloudflare.com` exibida pelo comando.
+
+Mantenha os três terminais abertos enquanto usar o link. Para encerrar o acesso, pare o processo do Tunnel com `Ctrl+C`. A URL do Quick Tunnel é temporária e pode mudar quando ele for iniciado novamente.
+
+O link fica acessível pela internet enquanto o Tunnel estiver rodando. Use dados de teste e não compartilhe credenciais ou chaves armazenadas nos arquivos `.env`.
+
 ## Funcionalidades desta primeira entrega
 - Cadastro e login de clientes.
 - Login de funcionários e autorização RBAC.
